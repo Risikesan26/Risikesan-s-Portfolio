@@ -24,10 +24,22 @@
   let isFlipMode = false;
   let currentPageIndex = 0;
   let scrollAnimFrame = null;
+  let wheelAnimFrame = null;
+  let wheelTargetY = window.scrollY;
+  let wheelCurrentY = window.scrollY;
 
   /* ------------------------------------------------------------------------
-     CUSTOM EASED SMOOTH SCROLL (requestAnimationFrame cubic-in-out)
+     CUSTOM EASED SMOOTH SCROLL + SILKY MOMENTUM WHEEL
   ------------------------------------------------------------------------ */
+  function cancelWheelMomentum() {
+    if (wheelAnimFrame !== null) {
+      cancelAnimationFrame(wheelAnimFrame);
+      wheelAnimFrame = null;
+    }
+    wheelTargetY = window.scrollY;
+    wheelCurrentY = window.scrollY;
+  }
+
   function cancelSmoothScroll() {
     if (scrollAnimFrame !== null) {
       cancelAnimationFrame(scrollAnimFrame);
@@ -35,23 +47,76 @@
     }
   }
 
-  window.addEventListener('wheel', cancelSmoothScroll, { passive: true });
-  window.addEventListener('touchstart', cancelSmoothScroll, { passive: true });
+  window.addEventListener('touchstart', () => {
+    cancelSmoothScroll();
+    cancelWheelMomentum();
+  }, { passive: true });
+
+  window.addEventListener('mousedown', () => {
+    cancelSmoothScroll();
+    cancelWheelMomentum();
+  }, { passive: true });
+
+  const canSmoothWheel = !prefersReducedMotion &&
+    window.matchMedia &&
+    window.matchMedia('(pointer: fine)').matches;
+
+  if (canSmoothWheel) {
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || isFlipMode) return;
+      const modalOpen = document.getElementById('mission-modal-backdrop')?.classList.contains('open');
+      if (modalOpen) return;
+
+      e.preventDefault();
+      cancelSmoothScroll();
+
+      let delta = e.deltaY;
+      if (e.deltaMode === 1) delta *= 32;
+      else if (e.deltaMode === 2) delta *= window.innerHeight;
+
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (wheelAnimFrame === null) {
+        wheelCurrentY = window.scrollY;
+        wheelTargetY = window.scrollY;
+      }
+      wheelTargetY = Math.max(0, Math.min(maxY, wheelTargetY + delta));
+
+      if (wheelAnimFrame === null) {
+        let lastTime = performance.now();
+        function glide(now) {
+          const dt = Math.min(32, now - lastTime);
+          lastTime = now;
+          const factor = 1 - Math.pow(0.84, dt / 16.67);
+          wheelCurrentY += (wheelTargetY - wheelCurrentY) * factor;
+
+          if (Math.abs(wheelTargetY - wheelCurrentY) < 0.6) {
+            window.scrollTo(0, wheelTargetY);
+            wheelAnimFrame = null;
+          } else {
+            window.scrollTo(0, wheelCurrentY);
+            wheelAnimFrame = requestAnimationFrame(glide);
+          }
+        }
+        wheelAnimFrame = requestAnimationFrame(glide);
+      }
+    }, { passive: false });
+  }
 
   function smoothScrollTo(targetY, baseDuration = 760) {
     cancelSmoothScroll();
+    cancelWheelMomentum();
     const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     const destY = Math.max(0, Math.min(maxY, targetY));
 
     if (prefersReducedMotion) {
-      window.scrollTo({ top: destY, behavior: 'instant' });
+      window.scrollTo(0, destY);
       return;
     }
 
     const startY = window.scrollY;
     const distance = destY - startY;
     if (Math.abs(distance) < 4) {
-      window.scrollTo({ top: destY, behavior: 'instant' });
+      window.scrollTo(0, destY);
       return;
     }
 
@@ -65,11 +130,13 @@
     function step(now) {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      window.scrollTo({ top: startY + distance * easeInOutQuart(t), behavior: 'instant' });
+      window.scrollTo(0, startY + distance * easeInOutQuart(t));
       if (t < 1) {
         scrollAnimFrame = requestAnimationFrame(step);
       } else {
         scrollAnimFrame = null;
+        wheelTargetY = destY;
+        wheelCurrentY = destY;
       }
     }
 
@@ -185,6 +252,10 @@
     }
 
     if (isFlipMode) {
+      pages.forEach((p) => {
+        p.style.removeProperty('--page-rx');
+        p.style.removeProperty('--page-scale');
+      });
       updateActivePageUI(currentPageIndex);
       smoothScrollTo(0, 420);
     } else {
@@ -578,6 +649,75 @@
       }
     });
   }
+
+  /* ------------------------------------------------------------------------
+     INTERACTIVE 3D TILT & DEPTH PARALLAX ON COMIC PANELS
+  ------------------------------------------------------------------------ */
+  function init3DTilt() {
+    const finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    if (!finePointer || prefersReducedMotion) return;
+
+    const tiltTargets = document.querySelectorAll(
+      '.cover-story-panel, .cover-art-panel, .origin-hero-panel, .story-beat-panel, .dossier-panel, .power-card, .mission-spotlight, .mission-card, .signal-art-panel, .dispatch-panel, .availability-card'
+    );
+
+    tiltTargets.forEach((el) => {
+      el.classList.add('tilt-3d');
+      const maxTilt = el.classList.contains('power-card') ? 9 : 4.5;
+      let targetRx = 0;
+      let targetRy = 0;
+      let curRx = 0;
+      let curRy = 0;
+      let rafId = null;
+      let hovering = false;
+
+      function animateTilt() {
+        curRx += (targetRx - curRx) * 0.16;
+        curRy += (targetRy - curRy) * 0.16;
+        el.style.setProperty('--rx', `${curRx.toFixed(2)}deg`);
+        el.style.setProperty('--ry', `${curRy.toFixed(2)}deg`);
+
+        if (hovering || Math.abs(curRx) > 0.04 || Math.abs(curRy) > 0.04) {
+          rafId = requestAnimationFrame(animateTilt);
+        } else {
+          el.classList.remove('is-tilting');
+          el.style.removeProperty('--rx');
+          el.style.removeProperty('--ry');
+          el.style.removeProperty('--tz');
+          rafId = null;
+        }
+      }
+
+      el.addEventListener('mouseenter', () => {
+        if (el.classList.contains('comic-reveal') && !el.classList.contains('in-view')) return;
+        hovering = true;
+        el.classList.add('is-tilting');
+        el.style.setProperty('--tz', el.classList.contains('power-card') ? '14px' : '8px');
+        if (!rafId) rafId = requestAnimationFrame(animateTilt);
+      });
+
+      el.addEventListener('mousemove', (e) => {
+        if (!hovering) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        targetRy = (px - 0.5) * maxTilt * 2;
+        targetRx = (0.5 - py) * maxTilt * 2;
+        el.style.setProperty('--glare-x', `${(px * 100).toFixed(1)}%`);
+        el.style.setProperty('--glare-y', `${(py * 100).toFixed(1)}%`);
+      });
+
+      el.addEventListener('mouseleave', () => {
+        hovering = false;
+        targetRx = 0;
+        targetRy = 0;
+        if (!rafId) rafId = requestAnimationFrame(animateTilt);
+      });
+    });
+  }
+
+  init3DTilt();
 
   /* Initial sync */
   scheduleScrollUpdate();
