@@ -2538,28 +2538,124 @@ body::after {
 @media (max-width: 600px) {
   .reader-bar-inner { padding: 0 14px; }
   .mode-toggle span.mode-label { display: none; }
-  .comic-book { padding: 82px 12px 64px; gap: 36px; }
-  .comic-page { padding: 16px 14px 18px; box-shadow: 7px 7px 0 #07080C; }
+  .comic-book { padding: 80px 10px 76px; gap: 32px; }
+  .comic-page { padding: 14px 12px 16px; box-shadow: 6px 6px 0 #07080C; }
+  .page-header-strip { gap: 8px; padding-bottom: 10px; margin-bottom: 14px; }
+  .chapter-subtitle { font-size: 1.32rem; }
+  .cover-masthead { grid-template-columns: 78px 1fr; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; }
+  .icb-num { font-size: 1.85rem; }
   .cover-stats { grid-template-columns: repeat(2, 1fr); }
-  .origin-hero-panel { aspect-ratio: 16 / 10; }
-  .origin-speech {
-    position: static;
-    margin: 12px;
-    max-width: none;
+
+  /* Stack art panels cleanly on mobile so captions & speech bubbles never cover faces */
+  .cover-art-panel,
+  .origin-hero-panel,
+  .signal-art-panel,
+  .mission-spotlight-art,
+  .mission-card-art {
+    min-height: 0;
+    height: auto;
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-bg);
   }
-  .origin-speech::before, .origin-speech::after { display: none; }
-  .origin-sfx { top: 14px; right: 12px; font-size: 1.45rem; }
-  .origin-trio { grid-template-columns: 1fr; }
-  .arsenal-grid { grid-template-columns: 1fr; }
-  .cover-speech { max-width: 200px; font-size: 0.84rem; padding: 10px 13px; }
-  .cover-barcode { display: none; }
-  .cover-sticker-row { right: 14px; }
+
+  .cover-art-panel img {
+    position: static;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-position: center 14%;
+  }
+
+  .origin-hero-panel img {
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-position: center 20%;
+  }
+
+  .signal-art-panel img {
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-position: center 16%;
+  }
+
+  .mission-spotlight-art img,
+  .mission-card-art img {
+    position: static;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .caption-pinned-tl {
+    order: -1;
+    position: static;
+    width: 100%;
+    max-width: none;
+    border: none;
+    border-bottom: 2.5px solid var(--ink);
+    box-shadow: none;
+    padding: 7px 10px;
+    font-size: 0.68rem;
+  }
+
+  .caption-pinned-bl {
+    position: static;
+    width: 100%;
+    max-width: none;
+    border: none;
+    border-top: 2.5px solid var(--ink);
+    box-shadow: none;
+    padding: 7px 10px;
+    font-size: 0.68rem;
+  }
+
+  .cover-speech,
+  .origin-speech,
   .signal-speech {
     position: static;
-    margin: 12px;
+    margin: 12px 12px 10px;
     max-width: none;
+    font-size: 0.88rem;
+    padding: 10px 13px;
   }
-  .signal-speech::before, .signal-speech::after { display: none; }
+
+  .cover-speech::before, .cover-speech::after,
+  .origin-speech::before, .origin-speech::after,
+  .signal-speech::before, .signal-speech::after {
+    display: none;
+  }
+
+  .cover-barcode { display: none; }
+  .cover-sticker-row {
+    position: static;
+    right: auto;
+    padding: 0 12px 12px;
+    gap: 6px;
+  }
+
+  .origin-sfx,
+  .signal-sfx,
+  .sfx-swarm,
+  .sfx-corn,
+  .sfx-tap {
+    top: 52px;
+    right: 10px;
+    font-size: 1.4rem;
+  }
+
+  .origin-trio { grid-template-columns: 1fr; }
+  .arsenal-grid { grid-template-columns: 1fr; }
+
+  .scroll-top-btn {
+    right: 12px;
+    bottom: 14px;
+    padding: 6px 10px 5px;
+    font-size: 0.85rem;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
   .flip-pager {
     width: calc(100% - 24px);
     justify-content: space-between;
